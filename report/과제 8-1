@@ -1,0 +1,150 @@
+8.10.1 Short Answer
+1. 프로시저가 스택 매개변수와 지역 변수를 사용할 때, 프로시저의 에필로그에는 어떤 명령문들이 들어가야 하는가?
+저장한 레지스터를 복원하고, 지역 변수 공간을 해제한 뒤 EBP를 복원하고 복귀한다.
+mov esp,ebp
+pop ebp
+ret N
+STDCALL에서 N은 스택 매개변수의 전체 바이트 수이다.
+
+
+2. C 함수가 32비트 정수를 반환할 때, 반환값은 어디에 저장되는가?
+EAX 레지스터.
+
+
+3. STDCALL 호출 규약을 사용하는 프로그램은 프로시저 호출 후 스택을 어떻게 정리하는가?
+호출된 프로시저가 RET N 명령어를 사용하여 스택에서 매개변수를 제거한다.
+
+
+4. LEA 명령어는 어떤 점에서 OFFSET 연산자보다 더 강력한가?
+LEA는 레지스터가 포함된 주소식을 실행 시간에 계산할 수 있다  OFFSET은 어셈블 시간에 결정되는 오프셋을 구한다.
+
+
+5. 8.2.3절의 C++ 예제에서 int형 변수는 스택 공간을 얼마나 사용하는가?
+4바이트
+
+
+6. C 호출 규약이 STDCALL 호출 규약에 비해 가질 수 있는 장점은 무엇인가?
+호출자가 스택을 정리하므로, printf처럼 인수 개수가 달라지는 가변 인수 함수를 지원할 수 있다.
+
+
+7. (참/거짓) PROC 지시어를 사용할 때, 모든 매개변수는 같은 줄에 나열해야 한다.
+거짓 (False)
+
+
+8. (참/거짓) 바이트 배열의 오프셋을 담고 있는 변수를 워드 배열의 포인터를 받는 프로시저에 전달하면, 어셈블러는 이를 오류로 표시한다.
+거짓 (False)
+
+
+9. (참/거짓) 참조 매개변수를 받는 프로시저에 즉시값을 전달하면, 일반 보호 오류가 발생할 수 있다.
+참 (True)
+
+
+
+8.10.2 Algorithm Workbench
+
+1. 다음은 세 개의 더블워드를 더하는 AddThree 프로시저의 호출 코드이다. STDCALL 호출 규약을 사용한다고 가정하시오.
+push 10h
+push 20h
+push 30h
+call AddThree
+EBP가 실행 시간 스택에 PUSH된 직후의 프로시저 스택 프레임을 그림으로 나타내시오.
+스택 위치          저장된 내용
+ESP             호출자의 EBP
+ESP + 4          복귀 주소
+ESP + 8         00000030h
+ESP + 12        00000020h
+ESP + 16        00000010h
+
+
+2. 정수 매개변수 세 개를 받아 그 합을 계산하고, EAX 레지스터로 반환하는 AddThree 프로시저를 작성하시오.
+AddThree PROC,
+    val1:DWORD,
+    val2:DWORD,
+    val3:DWORD
+
+    mov eax,val1
+    add eax,val2
+    add eax,val3
+    ret
+AddThree ENDP
+
+
+3. 더블워드 배열을 가리키는 포인터인 지역 변수 pArray를 선언하시오.
+LOCAL pArray:PTR DWORD
+
+
+4. 20바이트 배열인 지역 변수 buffer를 선언하시오.
+LOCAL buffer[20]:BYTE
+
+
+5. 부호 없는 16비트 정수를 가리키는 지역 변수 pwArray를 선언하시오.
+LOCAL pwArray:PTR WORD
+
+
+6. 부호 있는 8비트 정수를 저장하는 지역 변수 myByte를 선언하시오.
+LOCAL myByte:SBYTE
+
+
+7. 더블워드 20개로 구성된 배열인 지역 변수 myArray를 선언하시오.
+LOCAL myArray[20]:DWORD
+
+
+8. 스택 매개변수 forecolor와 backcolor를 받아 Irvine32 라이브러리의 SetTextColor 프로시저를 호출하는 SetColor 프로시저를 작성하시오.
+SetColor PROC USES eax,
+    forecolor:DWORD,
+    backcolor:DWORD
+
+    mov eax,backcolor
+    shl eax,4
+    or  eax,forecolor
+    call SetTextColor
+    ret
+SetColor ENDP
+
+
+9. 스택 매개변수 char, forecolor, backcolor를 받는 WriteColorChar 프로시저를 작성하시오. forecolor와 backcolor에 지정된 색상 속성을 사용하여 문자 하나를 출력하시오.
+WriteColorChar PROC USES eax,
+    charValue:BYTE,
+    forecolor:DWORD,
+    backcolor:DWORD
+
+    mov eax,backcolor
+    shl eax,4
+    or  eax,forecolor
+    call SetTextColor
+
+    mov al,charValue
+    call WriteChar
+    ret
+WriteColorChar ENDP
+
+
+10. Irvine32 라이브러리의 DumpMem 프로시저를 감싸는 DumpMemory 프로시저를 작성하시오. 이름이 선언된 매개변수와 USES 지시어를 사용하시오. 다음은 호출 예시이다.
+INVOKE DumpMemory, OFFSET array, LENGTHOF array, TYPE array
+DumpMemory PROC USES esi ecx ebx,
+    pAddress:DWORD,
+    itemCount:DWORD,
+    itemSize:DWORD
+
+    mov esi,pAddress
+    mov ecx,itemCount
+    mov ebx,itemSize
+    call DumpMem
+    ret
+DumpMemory ENDP
+
+
+11. 더블워드 배열을 가리키는 포인터 두 개와 배열 원소 개수를 나타내는 세 번째 매개변수를 받는 MultArray 프로시저를 선언하시오. 이 프로시저의 PROTO 선언도 작성하시오.
+MultArray PROTO,
+    pArray1:PTR DWORD,
+    pArray2:PTR DWORD,
+    arraySize:DWORD
+
+MultArray PROC,
+    pArray1:PTR DWORD,
+    pArray2:PTR DWORD,
+    arraySize:DWORD
+
+    ; 프로시저 본문
+    ret
+MultArray ENDP
