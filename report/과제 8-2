@@ -1,0 +1,730 @@
+8.11 Programming Exercises
+
+
+★ 1. FindLargest 프로시저
+
+부호 있는 더블워드 배열의 포인터와 배열의 길이를 매개변수로 받는 FindLargest 프로시저를 작성하시오. 배열에서 가장 큰 값을 EAX로 반환해야 한다.
+PROC 지시어의 매개변수 목록을 사용하여 선언하고, 변경하는 모든 레지스터를 EAX를 제외하고 보존하시오. 
+길이가 서로 다른 배열 3개를 전달하는 테스트 프로그램을 작성하되, 배열에 음수를 포함하시오. FindLargest의 PROTO 선언도 작성하시오.
+
+정답
+INCLUDE Irvine32.inc
+
+FindLargest PROTO, pArray:PTR SDWORD, arraySize:DWORD
+
+.data
+array1 SDWORD -5,20,8,-2
+array2 SDWORD -30,-4,-12
+array3 SDWORD 7,-10,45,2,18
+
+.code
+FindLargest PROC USES esi ecx,
+    pArray:PTR SDWORD,
+    arraySize:DWORD
+
+    mov esi,pArray
+    mov ecx,arraySize
+    mov eax,0
+    jecxz LargestDone
+    mov eax,[esi]
+
+CheckNext:
+    cmp eax,[esi]
+    jge KeepLargest
+    mov eax,[esi]
+
+KeepLargest:
+    add esi,4
+    loop CheckNext
+
+LargestDone:
+    ret
+FindLargest ENDP
+
+main PROC
+    INVOKE FindLargest, ADDR array1, LENGTHOF array1
+    call WriteInt
+    call Crlf
+
+    INVOKE FindLargest, ADDR array2, LENGTHOF array2
+    call WriteInt
+    call Crlf
+
+    INVOKE FindLargest, ADDR array3, LENGTHOF array3
+    call WriteInt
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★ 2. 체스판
+
+회색과 흰색 칸이 번갈아 나타나는 8×8 체스판을 그리는 프로그램을 작성하시오. Irvine32 라이브러리의 SetTextColor와 Gotoxy 프로시저를 사용할 수 있다.
+전역 변수의 사용을 피하고, 모든 프로시저에서 이름이 선언된 매개변수를 사용하시오. 각 프로시저는 하나의 작업에 집중하도록 짧게 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+DrawSquare PROTO, xPos:DWORD, yPos:DWORD, backColor:DWORD
+DrawBoard PROTO, startX:DWORD, startY:DWORD, boardColor:DWORD
+
+.code
+DrawSquare PROC USES eax edx,
+    xPos:DWORD,
+    yPos:DWORD,
+    backColor:DWORD
+
+    mov eax,xPos
+    mov dl,al
+    mov eax,yPos
+    mov dh,al
+    call Gotoxy
+
+    mov eax,backColor
+    shl eax,4
+    call SetTextColor
+
+    mov al,' '
+    call WriteChar
+    call WriteChar
+    ret
+DrawSquare ENDP
+
+DrawBoard PROC USES eax ebx edx esi edi,
+    startX:DWORD,
+    startY:DWORD,
+    boardColor:DWORD
+
+    mov esi,0
+
+BoardRow:
+    mov edi,0
+
+BoardColumn:
+    mov ebx,esi
+    add ebx,edi
+    and ebx,1
+    jz WhiteSquare
+
+    mov ebx,boardColor
+    jmp PaintSquare
+
+WhiteSquare:
+    mov ebx,white
+
+PaintSquare:
+    mov eax,edi
+    shl eax,1
+    add eax,startX
+
+    mov edx,esi
+    add edx,startY
+
+    INVOKE DrawSquare, eax, edx, ebx
+
+    inc edi
+    cmp edi,8
+    jb BoardColumn
+
+    inc esi
+    cmp esi,8
+    jb BoardRow
+    ret
+DrawBoard ENDP
+
+main PROC
+    call Clrscr
+    INVOKE DrawBoard, 0, 0, gray
+
+    mov eax,lightGray
+    call SetTextColor
+
+    mov edx,0
+    mov dh,9
+    call Gotoxy
+
+    exit
+main ENDP
+END main
+
+
+★★★ 3. 색상이 바뀌는 체스판
+
+2번 문제를 확장하시오. 500밀리초마다 색이 있는 칸의 색상을 바꾸고 체스판을 다시 표시하시오.
+가능한 모든 4비트 배경색을 사용하여 체스판을 총 16번 표시하시오. 흰색 칸은 계속 흰색을 유지해야 한다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+DrawSquare PROTO, xPos:DWORD, yPos:DWORD, backColor:DWORD
+DrawBoard PROTO, startX:DWORD, startY:DWORD, boardColor:DWORD
+
+.code
+DrawSquare PROC USES eax edx,
+    xPos:DWORD,
+    yPos:DWORD,
+    backColor:DWORD
+
+    mov eax,xPos
+    mov dl,al
+    mov eax,yPos
+    mov dh,al
+    call Gotoxy
+
+    mov eax,backColor
+    shl eax,4
+    call SetTextColor
+
+    mov al,' '
+    call WriteChar
+    call WriteChar
+    ret
+DrawSquare ENDP
+
+DrawBoard PROC USES eax ebx edx esi edi,
+    startX:DWORD,
+    startY:DWORD,
+    boardColor:DWORD
+
+    mov esi,0
+
+BoardRow:
+    mov edi,0
+
+BoardColumn:
+    mov ebx,esi
+    add ebx,edi
+    and ebx,1
+    jz WhiteSquare
+
+    mov ebx,boardColor
+    jmp PaintSquare
+
+WhiteSquare:
+    mov ebx,white
+
+PaintSquare:
+    mov eax,edi
+    shl eax,1
+    add eax,startX
+
+    mov edx,esi
+    add edx,startY
+
+    INVOKE DrawSquare, eax, edx, ebx
+
+    inc edi
+    cmp edi,8
+    jb BoardColumn
+
+    inc esi
+    cmp esi,8
+    jb BoardRow
+    ret
+DrawBoard ENDP
+
+main PROC
+    call Clrscr
+    mov ebx,0
+
+ChangeColor:
+    INVOKE DrawBoard, 0, 0, ebx
+
+    mov eax,500
+    call Delay
+
+    inc ebx
+    cmp ebx,16
+    jb ChangeColor
+
+    mov eax,lightGray
+    call SetTextColor
+
+    mov edx,0
+    mov dh,9
+    call Gotoxy
+
+    exit
+main ENDP
+END main
+
+
+★★ 4. FindThrees 프로시저
+
+배열 안에 값이 3인 원소가 세 번 연속으로 나타나는 부분이 있으면 1을 반환하고, 그렇지 않으면 0을 반환하는 FindThrees 프로시저를 작성하시오.
+입력 매개변수는 배열의 포인터와 배열의 크기이다. PROC 지시어의 매개변수 목록을 사용하고, 변경하는 모든 레지스터를 EAX를 제외하고 보존하시오.
+서로 다른 배열을 전달하여 여러 번 호출하는 테스트 프로그램을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+FindThrees PROTO, pArray:PTR DWORD, arraySize:DWORD
+
+.data
+array1 DWORD 1,3,3,3,5
+array2 DWORD 3,3,1,3
+array3 DWORD 3,3,3
+
+.code
+FindThrees PROC USES esi ecx edx,
+    pArray:PTR DWORD,
+    arraySize:DWORD
+
+    mov esi,pArray
+    mov ecx,arraySize
+    mov eax,0
+    mov edx,0
+    jecxz ThreesDone
+
+CheckNext:
+    cmp DWORD PTR [esi],3
+    jne ResetCount
+
+    inc edx
+    cmp edx,3
+    je FoundThree
+    jmp NextElement
+
+ResetCount:
+    mov edx,0
+
+NextElement:
+    add esi,4
+    loop CheckNext
+    ret
+
+FoundThree:
+    mov eax,1
+
+ThreesDone:
+    ret
+FindThrees ENDP
+
+main PROC
+    INVOKE FindThrees, ADDR array1, LENGTHOF array1
+    call WriteDec
+    call Crlf
+
+    INVOKE FindThrees, ADDR array2, LENGTHOF array2
+    call WriteDec
+    call Crlf
+
+    INVOKE FindThrees, ADDR array3, LENGTHOF array3
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★ 5. DifferentInputs 프로시저
+
+입력 매개변수 세 개의 값이 모두 다르면 EAX에 1을 반환하고, 그렇지 않으면 EAX에 0을 반환하는 DifferentInputs 프로시저를 작성하시오.
+PROC 지시어의 매개변수 목록을 사용하고, PROTO 선언도 작성하시오. 서로 다른 입력을 전달하여 다섯 번 호출하는 테스트 프로그램을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+DifferentInputs PROTO, val1:SDWORD, val2:SDWORD, val3:SDWORD
+
+.code
+DifferentInputs PROC USES edx,
+    val1:SDWORD,
+    val2:SDWORD,
+    val3:SDWORD
+
+    mov eax,0
+
+    mov edx,val1
+    cmp edx,val2
+    je InputsDone
+    cmp edx,val3
+    je InputsDone
+
+    mov edx,val2
+    cmp edx,val3
+    je InputsDone
+
+    mov eax,1
+
+InputsDone:
+    ret
+DifferentInputs ENDP
+
+main PROC
+    INVOKE DifferentInputs, 1, 2, 3
+    call WriteDec
+    call Crlf
+
+    INVOKE DifferentInputs, 1, 1, 3
+    call WriteDec
+    call Crlf
+
+    INVOKE DifferentInputs, 1, 2, 1
+    call WriteDec
+    call Crlf
+
+    INVOKE DifferentInputs, 1, 2, 2
+    call WriteDec
+    call Crlf
+
+    INVOKE DifferentInputs, -1, 0, 1
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★ 6. 정수 교환
+
+정수들이 무작위 순서로 배치된 배열을 생성하시오. 8.4.6절의 Swap 프로시저를 사용하여, 배열에서 연속된 두 원소씩 서로 교환하는 반복문을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+Swap PROTO, pValX:PTR DWORD, pValY:PTR DWORD
+
+.data
+numbers DWORD 8,3,9,1,7,2,6,4
+
+.code
+Swap PROC USES eax ebx esi,
+    pValX:PTR DWORD,
+    pValY:PTR DWORD
+
+    mov esi,pValX
+    mov eax,[esi]
+    mov ebx,pValY
+    xchg eax,[ebx]
+    mov [esi],eax
+    ret
+Swap ENDP
+
+main PROC
+    mov esi,OFFSET numbers
+    mov ecx,LENGTHOF numbers / 2
+    jecxz ShowValues
+
+SwapNext:
+    lea eax,[esi+4]
+    INVOKE Swap, esi, eax
+    add esi,8
+    loop SwapNext
+
+ShowValues:
+    mov esi,OFFSET numbers
+    mov ecx,LENGTHOF numbers
+
+PrintNext:
+    mov eax,[esi]
+    call WriteDec
+    call Crlf
+    add esi,4
+    loop PrintNext
+
+    exit
+main ENDP
+END main
+
+
+★★ 7. 최대공약수
+
+두 정수의 최대공약수(GCD)를 구하는 유클리드 알고리즘을 재귀적으로 구현하시오. 이 알고리즘에 대한 설명은 대수학 교재나 인터넷에서 찾아볼 수 있다.
+다음 정수 쌍을 전달하여 GCD 프로시저를 다섯 번 호출하는 테스트 프로그램을 작성하시오. 호출할 때마다 최대공약수를 출력하시오.
+
+(5,20), (24,18), (11,7), (432,226), (26,13)
+
+정답
+
+INCLUDE Irvine32.inc
+
+GCD PROTO, x:SDWORD, y:SDWORD
+
+.code
+GCD PROC USES ebx edx,
+    x:SDWORD,
+    y:SDWORD
+
+    mov eax,x
+    test eax,eax
+    jns AbsoluteY
+    neg eax
+
+AbsoluteY:
+    mov ebx,y
+    test ebx,ebx
+    jns DivideStep
+    neg ebx
+
+DivideStep:
+    test ebx,ebx
+    jz GcdDone
+
+    mov edx,0
+    div ebx
+    INVOKE GCD, ebx, edx
+
+GcdDone:
+    ret
+GCD ENDP
+
+main PROC
+    INVOKE GCD, 5, 20
+    call WriteDec
+    call Crlf
+
+    INVOKE GCD, 24, 18
+    call WriteDec
+    call Crlf
+
+    INVOKE GCD, 11, 7
+    call WriteDec
+    call Crlf
+
+    INVOKE GCD, 432, 226
+    call WriteDec
+    call Crlf
+
+    INVOKE GCD, 26, 13
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★ 8. 일치하는 원소의 개수 세기
+
+부호 있는 더블워드 배열 두 개의 포인터와 두 배열의 길이를 매개변수로 받는 CountMatches 프로시저를 작성하시오.
+첫 번째 배열의 원소 \(x_i\)와 두 번째 배열의 같은 위치에 있는 원소 \(y_i\)가 같으면 개수를 증가시키시오. 마지막에 일치하는 원소의 개수를 EAX로 반환하시오.
+서로 다른 배열 쌍 두 개를 전달하는 테스트 프로그램을 작성하시오. INVOKE를 사용하여 스택 매개변수를 전달하고, 
+PROTO 선언도 작성하시오. EAX를 제외하고 변경하는 모든 레지스터를 저장하고 복원하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+CountMatches PROTO,
+    pArray1:PTR SDWORD, pArray2:PTR SDWORD, arraySize:DWORD
+
+.data
+array1 SDWORD -3,2,5,8
+array2 SDWORD -3,7,5,8
+array3 SDWORD 1,-4,9
+array4 SDWORD 0,-4,7
+
+.code
+CountMatches PROC USES esi edi ecx edx,
+    pArray1:PTR SDWORD,
+    pArray2:PTR SDWORD,
+    arraySize:DWORD
+
+    mov esi,pArray1
+    mov edi,pArray2
+    mov ecx,arraySize
+    mov eax,0
+    jecxz MatchesDone
+
+CheckNext:
+    mov edx,[esi]
+    cmp edx,[edi]
+    jne NextElement
+    inc eax
+
+NextElement:
+    add esi,4
+    add edi,4
+    loop CheckNext
+
+MatchesDone:
+    ret
+CountMatches ENDP
+
+main PROC
+    INVOKE CountMatches, ADDR array1, ADDR array2, LENGTHOF array1
+    call WriteDec
+    call Crlf
+
+    INVOKE CountMatches, ADDR array3, ADDR array4, LENGTHOF array3
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★★ 9. 거의 일치하는 원소의 개수 세기
+
+부호 있는 더블워드 배열 두 개의 포인터, 두 배열의 길이, 두 원소 사이에 허용되는 최대 차이인 diff를 매개변수로 받는 CountNearMatches 프로시저를 작성하시오.
+첫 번째 배열의 원소 \(x_i\)와 두 번째 배열의 같은 위치에 있는 원소 \(y_i\)의 차이가 diff 이하이면 개수를 증가시키시오. 마지막에 거의 일치하는 원소의 개수를 EAX로 반환하시오.
+서로 다른 배열 쌍 두 개를 전달하는 테스트 프로그램을 작성하시오. INVOKE를 사용하여 스택 매개변수를 전달하고, CountMatches의 PROTO 선언을 작성하시오. 
+EAX를 제외하고 변경하는 모든 레지스터를 저장하고 복원하시오.
+
+정답
+
+원문의 PROTO 이름 CountMatches는 오기로 보고, CountNearMatches로 작성했다. 원소 사이의 차이는 절댓값으로 비교한다.
+
+INCLUDE Irvine32.inc
+
+CountNearMatches PROTO,
+    pArray1:PTR SDWORD, pArray2:PTR SDWORD,
+    arraySize:DWORD, diff:DWORD
+
+.data
+array1 SDWORD -5,10,20,30
+array2 SDWORD -3,13,18,40
+array3 SDWORD -10,0,8
+array4 SDWORD -9,4,12
+
+.code
+CountNearMatches PROC USES esi edi ecx edx ebx,
+    pArray1:PTR SDWORD,
+    pArray2:PTR SDWORD,
+    arraySize:DWORD,
+    diff:DWORD
+
+    mov esi,pArray1
+    mov edi,pArray2
+    mov ecx,arraySize
+    mov eax,0
+    jecxz NearDone
+
+CheckNext:
+    mov edx,[esi]
+    mov ebx,[edi]
+    cmp edx,ebx
+    jge FirstLarger
+
+    sub ebx,edx
+    mov edx,ebx
+    jmp CompareDiff
+
+FirstLarger:
+    sub edx,ebx
+
+CompareDiff:
+    cmp edx,diff
+    ja NextElement
+    inc eax
+
+NextElement:
+    add esi,4
+    add edi,4
+    loop CheckNext
+
+NearDone:
+    ret
+CountNearMatches ENDP
+
+main PROC
+    INVOKE CountNearMatches, ADDR array1, ADDR array2, LENGTHOF array1, 3
+    call WriteDec
+    call Crlf
+
+    INVOKE CountNearMatches, ADDR array3, ADDR array4, LENGTHOF array3, 2
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★★★ 10. 프로시저 매개변수 표시
+
+자신을 호출한 프로시저의 실행 시간 스택에 있는 32비트 매개변수들의 주소와 값을 16진수로 표시하는 ShowParams 프로시저를 작성하시오.
+매개변수는 낮은 주소부터 높은 주소 순서로 표시해야 한다. 입력은 표시할 매개변수의 개수를 나타내는 정수 하나이다.
+예를 들어, main에서 다음과 같이 세 개의 인수를 전달하여 MySample을 호출한다고 가정하시오.
+
+INVOKE MySample, 1234h, 5000h, 6543h
+
+그다음 MySample 안에서 표시할 매개변수의 개수를 전달하여 ShowParams를 호출할 수 있어야 한다.
+
+MySample PROC first:DWORD, second:DWORD, third:DWORD
+paramCount = 3
+call ShowParams, paramCount
+
+출력 형식은 다음과 같다.
+
+Stack parameters:
+---------------------------
+Address 0012FF80 = 00001234
+Address 0012FF84 = 00005000
+Address 0012FF88 = 00006543
+
+정답
+
+원문의 call ShowParams, paramCount는 MASM 문법에 맞게 INVOKE로 고쳐 사용한다. 출력되는 실제 주소는 실행 환경에 따라 달라진다.
+
+INCLUDE Irvine32.inc
+
+ShowParams PROTO, paramCount:DWORD
+MySample PROTO, first:DWORD, second:DWORD, third:DWORD
+
+.data
+heading BYTE "Stack parameters:",13,10
+        BYTE "---------------------------",13,10,0
+addressText BYTE "Address ",0
+equalText   BYTE " = ",0
+
+.code
+ShowParams PROC USES eax ecx edx esi,
+    paramCount:DWORD
+
+    mov edx,OFFSET heading
+    call WriteString
+
+    ; 호출한 프로시저의 EBP를 읽는다.
+    mov esi,[ebp]
+    add esi,8
+
+    mov ecx,paramCount
+    jecxz ParamsDone
+
+PrintNext:
+    mov edx,OFFSET addressText
+    call WriteString
+
+    mov eax,esi
+    call WriteHex
+
+    mov edx,OFFSET equalText
+    call WriteString
+
+    mov eax,[esi]
+    call WriteHex
+    call Crlf
+
+    add esi,4
+    loop PrintNext
+
+ParamsDone:
+    ret
+ShowParams ENDP
+
+MySample PROC,
+    first:DWORD,
+    second:DWORD,
+    third:DWORD
+
+    INVOKE ShowParams, 3
+    ret
+MySample ENDP
+
+main PROC
+    INVOKE MySample, 1234h, 5000h, 6543h
+    exit
+main ENDP
+END main
