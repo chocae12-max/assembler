@@ -1,0 +1,1086 @@
+9.10 Programming Exercises
+
+다음 문제는 32비트 또는 64비트 모드로 작성할 수 있다. 모든 문자열 처리 프로시저는 널 종료 문자열을 사용한다고 가정한다. 명시적으로 요구하지 않더라도 각 프로시저를 테스트하는 짧은 프로그램을 작성하시오.
+
+아래 정답은 32비트 MASM/Irvine32 기준이며, 각 정답은 별도의 .asm 파일로 사용한다.
+
+
+★ 1. 개선된 Str_copy 프로시저
+
+이 장에서 소개한 Str_copy 프로시저는 복사할 문자의 개수를 제한하지 않는다. 
+복사할 최대 문자 수를 나타내는 입력 매개변수를 추가로 받는 새로운 버전인 Str_copyN을 작성하시오.
+
+정답
+
+최대 문자 수에는 종료용 널 문자를 포함하지 않는다. 대상 버퍼는 최대 문자 수보다 최소 1바이트 크게 준비한다.
+
+INCLUDE Irvine32.inc
+
+Str_copyN PROTO, pSource:PTR BYTE, pTarget:PTR BYTE, maxCount:DWORD
+
+.data
+source BYTE "ABCDEFG",0
+target BYTE 5 DUP(0)
+
+.code
+Str_copyN PROC USES eax ecx esi edi,
+    pSource:PTR BYTE, pTarget:PTR BYTE, maxCount:DWORD
+
+    mov esi,pSource
+    mov edi,pTarget
+    mov ecx,maxCount
+
+CopyNext:
+    jecxz CopyDone
+    mov al,[esi]
+    test al,al
+    jz CopyDone
+
+    mov [edi],al
+    inc esi
+    inc edi
+    dec ecx
+    jmp CopyNext
+
+CopyDone:
+    mov BYTE PTR [edi],0
+    ret
+Str_copyN ENDP
+
+main PROC
+    INVOKE Str_copyN, ADDR source, ADDR target, 4
+    mov edx,OFFSET target
+    call WriteString
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★ 2. Str_concat 프로시저
+
+원본 문자열을 대상 문자열의 끝에 연결하는 Str_concat 프로시저를 작성하시오. 
+대상 문자열에는 추가되는 문자를 저장할 충분한 공간이 있어야 한다. 원본 문자열과 대상 문자열의 포인터를 전달하시오.
+
+다음은 호출 예시이다.
+
+.data
+targetStr BYTE "ABCDE",10 DUP(0)
+sourceStr BYTE "FGH",0
+
+.code
+INVOKE Str_concat, ADDR targetStr, ADDR sourceStr
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_concat PROTO, pTarget:PTR BYTE, pSource:PTR BYTE
+
+.data
+targetStr BYTE "ABCDE",10 DUP(0)
+sourceStr BYTE "FGH",0
+
+.code
+Str_concat PROC USES eax esi edi,
+    pTarget:PTR BYTE, pSource:PTR BYTE
+
+    mov edi,pTarget
+    mov esi,pSource
+
+FindEnd:
+    cmp BYTE PTR [edi],0
+    je AppendNext
+    inc edi
+    jmp FindEnd
+
+AppendNext:
+    mov al,[esi]
+    mov [edi],al
+    inc esi
+    inc edi
+    test al,al
+    jnz AppendNext
+    ret
+Str_concat ENDP
+
+main PROC
+    INVOKE Str_concat, ADDR targetStr, ADDR sourceStr
+    mov edx,OFFSET targetStr
+    call WriteString
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★ 3. Str_remove 프로시저
+
+문자열에서 n개의 문자를 제거하는 Str_remove 프로시저를 작성하시오. 제거를 시작할 위치의 포인터와 제거할 문자 수를 나타내는 정수를 전달하시오.
+예를 들어 다음 코드는 target에서 "xxxx"를 제거한다.
+
+.data
+target BYTE "abcxxxxdefghijklmop",0
+
+.code
+INVOKE Str_remove, ADDR [target+3], 4
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_remove PROTO, pStart:PTR BYTE, removeCount:DWORD
+
+.data
+target BYTE "abcxxxxdefghijklmop",0
+
+.code
+Str_remove PROC USES eax ecx esi edi,
+    pStart:PTR BYTE, removeCount:DWORD
+
+    mov esi,pStart
+    mov edi,pStart
+    mov ecx,removeCount
+
+SkipChars:
+    jecxz MoveTail
+    cmp BYTE PTR [esi],0
+    je MoveTail
+    inc esi
+    loop SkipChars
+
+MoveTail:
+    mov al,[esi]
+    mov [edi],al
+    inc esi
+    inc edi
+    test al,al
+    jnz MoveTail
+    ret
+Str_remove ENDP
+
+main PROC
+    INVOKE Str_remove, ADDR [target+3], 4
+    mov edx,OFFSET target
+    call WriteString
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★★ 4. Str_find 프로시저
+
+대상 문자열 안에서 원본 문자열과 처음 일치하는 부분을 검색하고, 그 위치를 반환하는 Str_find 프로시저를 작성하시오.
+입력 매개변수는 원본 문자열과 대상 문자열의 포인터이다. 일치하는 부분을 찾으면 ZF를 1로 설정하고,
+EAX가 대상 문자열의 일치 위치를 가리키게 하시오. 찾지 못하면 ZF를 0으로 설정하며 EAX의 값은 정의되지 않는다.
+다음 예제는 "ABC"를 찾아 EAX가 대상 문자열의 "A"를 가리키도록 한다.
+
+.data
+target BYTE "123ABC342432",0
+source BYTE "ABC",0
+pos DWORD ?
+
+.code
+INVOKE Str_find, ADDR source, ADDR target
+jnz notFound
+mov pos,eax
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_find PROTO, pSource:PTR BYTE, pTarget:PTR BYTE
+
+.data
+target BYTE "123ABC342432",0
+source BYTE "ABC",0
+pos DWORD ?
+missing BYTE "Not found",0
+
+.code
+Str_find PROC USES ebx edx esi edi,
+    pSource:PTR BYTE, pTarget:PTR BYTE
+
+    mov esi,pTarget
+
+TryPosition:
+    mov edi,pSource
+    mov ebx,esi
+
+CompareNext:
+    mov dl,[edi]
+    test dl,dl
+    jz Found
+
+    cmp dl,[ebx]
+    jne Mismatch
+
+    inc edi
+    inc ebx
+    jmp CompareNext
+
+Mismatch:
+    cmp BYTE PTR [esi],0
+    je NotFound
+    inc esi
+    jmp TryPosition
+
+Found:
+    mov eax,esi
+    cmp eax,eax
+    ret
+
+NotFound:
+    or eax,1
+    ret
+Str_find ENDP
+
+main PROC
+    INVOKE Str_find, ADDR source, ADDR target
+    jnz ShowMissing
+
+    mov pos,eax
+    mov edx,eax
+    call WriteString
+    jmp Finish
+
+ShowMissing:
+    mov edx,OFFSET missing
+    call WriteString
+
+Finish:
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★ 5. Str_nextWord 프로시저
+
+문자열에서 특정 구분 문자가 처음 나타나는 위치를 검색하고, 그 구분 문자를 널 바이트로 바꾸는 Str_nextWord 프로시저를 작성하시오.
+입력 매개변수는 문자열의 포인터와 구분 문자이다. 구분 문자를 찾으면 ZF를 1로 설정하고, EAX에 구분 문자 바로 다음 문자의 오프셋을 반환하시오.
+찾지 못하면 ZF를 0으로 설정하며 EAX의 값은 정의되지 않는다.
+
+다음 예제는 target의 주소와 쉼표를 전달한다.
+
+.data
+target BYTE "Johnson,Calvin",0
+
+.code
+INVOKE Str_nextWord, ADDR target, ','
+jnz notFound
+
+호출 후 쉼표는 널 바이트로 바뀌며, EAX는 "Calvin"의 첫 문자를 가리킨다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_nextWord PROTO, pString:PTR BYTE, delimiter:BYTE
+
+.data
+target BYTE "Johnson,Calvin",0
+missing BYTE "Not found",0
+
+.code
+Str_nextWord PROC USES esi,
+    pString:PTR BYTE, delimiter:BYTE
+
+    mov esi,pString
+
+ScanNext:
+    mov al,[esi]
+    test al,al
+    jz NotFound
+
+    cmp al,delimiter
+    je Found
+
+    inc esi
+    jmp ScanNext
+
+Found:
+    mov BYTE PTR [esi],0
+    lea eax,[esi+1]
+    cmp eax,eax
+    ret
+
+NotFound:
+    mov eax,1
+    test eax,eax
+    ret
+Str_nextWord ENDP
+
+main PROC
+    INVOKE Str_nextWord, ADDR target, ','
+    jnz ShowMissing
+
+    mov edx,eax
+    call WriteString
+    call Crlf
+
+    mov edx,OFFSET target
+    call WriteString
+    jmp Finish
+
+ShowMissing:
+    mov edx,OFFSET missing
+    call WriteString
+
+Finish:
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★ 6. 빈도표 만들기
+
+문자 빈도표를 만드는 Get_frequencies 프로시저를 작성하시오.
+입력은 문자열의 포인터와, 모든 원소가 0으로 초기화된 더블워드 256개짜리 배열의 포인터이다. 배열의 각 인덱스는 해당 문자의 ASCII 코드에 대응한다. 
+프로시저가 반환되면 각 원소에는 해당 문자가 문자열에 나타난 횟수가 저장되어야 한다.
+예를 들어 다음 문자열에서는 A가 2번 나타나므로 빈도표의 41h 위치에 2가 저장된다.
+
+.data
+target BYTE "AAEBDCFBBC",0
+freqTable DWORD 256 DUP(0)
+
+.code
+INVOKE Get_frequencies, ADDR target, ADDR freqTable
+
+이러한 빈도표는 데이터 압축과 문자 처리 등에 사용할 수 있다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+Get_frequencies PROTO, pString:PTR BYTE, pTable:PTR DWORD
+
+.data
+target BYTE "AAEBDCFBBC",0
+freqTable DWORD 256 DUP(0)
+
+.code
+Get_frequencies PROC USES eax esi edi,
+    pString:PTR BYTE, pTable:PTR DWORD
+
+    mov esi,pString
+    mov edi,pTable
+
+CountNext:
+    movzx eax,BYTE PTR [esi]
+    test eax,eax
+    jz CountDone
+
+    inc DWORD PTR [edi+eax*4]
+    inc esi
+    jmp CountNext
+
+CountDone:
+    ret
+Get_frequencies ENDP
+
+main PROC
+    INVOKE Get_frequencies, ADDR target, ADDR freqTable
+    mov ebx,'A'
+
+PrintNext:
+    mov eax,ebx
+    call WriteChar
+
+    mov al,' '
+    call WriteChar
+
+    mov eax,freqTable[ebx*4]
+    call WriteDec
+    call Crlf
+
+    inc ebx
+    cmp ebx,'F'
+    jbe PrintNext
+
+    exit
+main ENDP
+END main
+
+
+★★★ 7. 에라토스테네스의 체
+
+에라토스테네스의 체는 주어진 범위의 모든 소수를 빠르게 찾는 방법이다.
+바이트 배열을 만들고, 소수의 배수에 해당하는 위치에 1을 넣어 표시한다. 먼저 2의 배수들을 표시하고, 다음 소수인 3의 배수들을 표시한다. 
+그다음 소수인 5에 대해서도 같은 과정을 수행한다. 이 과정을 반복하면 표시되지 않은 위치가 소수를 나타낸다.
+65,000개의 원소를 가진 배열을 만들고 2부터 65,000까지의 모든 소수를 출력하시오. 배열은 초기화되지 않은 데이터 세그먼트에 선언하고, STOSB를 사용하여 0으로 채우시오.
+
+정답
+
+배열의 n-1번 위치가 정수 n을 나타내도록 작성했다.
+
+INCLUDE Irvine32.inc
+
+LIMIT = 65000
+
+.data?
+composite BYTE LIMIT DUP(?)
+
+.code
+main PROC
+    cld
+    mov edi,OFFSET composite
+    mov ecx,LIMIT
+    mov al,0
+    rep stosb
+
+    mov esi,2
+
+CheckFactor:
+    mov eax,esi
+    imul eax,esi
+    cmp eax,LIMIT
+    ja StartPrint
+
+    cmp composite[esi-1],0
+    jne NextFactor
+
+MarkMultiple:
+    mov composite[eax-1],1
+    add eax,esi
+    cmp eax,LIMIT
+    jbe MarkMultiple
+
+NextFactor:
+    inc esi
+    jmp CheckFactor
+
+StartPrint:
+    mov esi,2
+
+CheckPrime:
+    cmp composite[esi-1],0
+    jne NextNumber
+
+    mov eax,esi
+    call WriteDec
+    call Crlf
+
+NextNumber:
+    inc esi
+    cmp esi,LIMIT
+    jbe CheckPrime
+
+    exit
+main ENDP
+END main
+
+
+★ 8. 버블 정렬
+
+9.5.1절의 BubbleSort 프로시저에 변수를 추가하시오. 내부 반복문에서 두 값이 교환될 때마다 이 변수를 1로 설정하시오.
+배열 전체를 한 번 검사하는 동안 교환이 발생하지 않았다면, 이 변수를 이용하여 정렬을 조기에 종료하시오. 이 변수는 일반적으로 교환 플래그라고 한다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+BubbleSort PROTO, pArray:PTR SDWORD, count:DWORD
+
+.data
+numbers SDWORD 7,-2,5,0,5
+
+.code
+BubbleSort PROC USES eax ecx esi,
+    pArray:PTR SDWORD, count:DWORD
+    LOCAL exchanged:DWORD
+
+    mov ecx,count
+    cmp ecx,2
+    jb SortDone
+    dec ecx
+
+OuterLoop:
+    push ecx
+    mov exchanged,0
+    mov esi,pArray
+
+InnerLoop:
+    mov eax,[esi]
+    cmp eax,[esi+4]
+    jle NoExchange
+
+    xchg eax,[esi+4]
+    mov [esi],eax
+    mov exchanged,1
+
+NoExchange:
+    add esi,4
+    loop InnerLoop
+
+    pop ecx
+    cmp exchanged,0
+    je SortDone
+    loop OuterLoop
+
+SortDone:
+    ret
+BubbleSort ENDP
+
+main PROC
+    INVOKE BubbleSort, ADDR numbers, LENGTHOF numbers
+
+    mov esi,OFFSET numbers
+    mov ecx,LENGTHOF numbers
+
+PrintNext:
+    mov eax,[esi]
+    call WriteInt
+    call Crlf
+    add esi,4
+    loop PrintNext
+
+    exit
+main ENDP
+END main
+
+
+★★ 9. 이진 검색
+
+이 장의 이진 검색 프로시저를 수정하여 mid, first, last를 레지스터에 저장하도록 하시오. 각 레지스터의 용도를 설명하는 주석을 추가하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+BinarySearch PROTO,
+    pArray:PTR SDWORD, count:DWORD, searchVal:SDWORD
+
+.data
+numbers SDWORD -10,-3,0,5,9,12
+
+.code
+BinarySearch PROC USES ebx edx esi edi,
+    pArray:PTR SDWORD, count:DWORD, searchVal:SDWORD
+
+    mov esi,pArray            ; ESI = 배열 주소
+    mov edi,searchVal         ; EDI = 검색할 값
+    mov ebx,0                 ; EBX = first
+    mov edx,count
+    dec edx                   ; EDX = last
+
+SearchNext:
+    cmp ebx,edx
+    jg NotFound
+
+    mov eax,edx
+    sub eax,ebx
+    shr eax,1
+    add eax,ebx               ; EAX = mid
+
+    cmp [esi+eax*4],edi
+    je SearchDone
+    jl SearchHigher
+
+    lea edx,[eax-1]
+    jmp SearchNext
+
+SearchHigher:
+    lea ebx,[eax+1]
+    jmp SearchNext
+
+NotFound:
+    mov eax,-1
+
+SearchDone:
+    ret
+BinarySearch ENDP
+
+main PROC
+    INVOKE BinarySearch, ADDR numbers, LENGTHOF numbers, 5
+    call WriteInt
+    call Crlf
+
+    INVOKE BinarySearch, ADDR numbers, LENGTHOF numbers, 20
+    call WriteInt
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★★ 10. 문자 행렬
+
+무작위로 선택한 대문자로 구성된 4×4 행렬을 생성하는 프로시저를 작성하시오. 각 문자가 모음으로 선택될 확률은 50%여야 한다.
+프로시저를 다섯 번 호출하는 반복문을 포함한 테스트 프로그램을 작성하고, 각 행렬을 콘솔 창에 출력하시오. 다음은 처음 세 행렬의 출력 예시이다.
+
+D W A L
+S I V W
+U I O L
+L A I I
+
+K X S V
+N U U O
+O R Q O
+A U U T
+
+P O A Z
+A E A U
+G K A E
+I A G D
+
+정답
+
+INCLUDE Irvine32.inc
+
+GenerateMatrix PROTO, pMatrix:PTR BYTE
+PrintMatrix PROTO, pMatrix:PTR BYTE
+
+.data
+vowels BYTE "AEIOU"
+consonants BYTE "BCDFGHJKLMNPQRSTVWXYZ"
+matrix BYTE 16 DUP(?)
+
+.code
+GenerateMatrix PROC USES eax ecx esi,
+    pMatrix:PTR BYTE
+
+    mov esi,pMatrix
+    mov ecx,16
+
+GenerateNext:
+    mov eax,2
+    call RandomRange
+    test eax,eax
+    jnz ChooseConsonant
+
+    mov eax,LENGTHOF vowels
+    call RandomRange
+    mov al,vowels[eax]
+    jmp StoreLetter
+
+ChooseConsonant:
+    mov eax,LENGTHOF consonants
+    call RandomRange
+    mov al,consonants[eax]
+
+StoreLetter:
+    mov [esi],al
+    inc esi
+    loop GenerateNext
+    ret
+GenerateMatrix ENDP
+
+PrintMatrix PROC USES eax ebx ecx esi,
+    pMatrix:PTR BYTE
+
+    mov esi,pMatrix
+    mov ebx,4
+
+PrintRow:
+    mov ecx,4
+
+PrintLetter:
+    mov al,[esi]
+    call WriteChar
+
+    mov al,' '
+    call WriteChar
+
+    inc esi
+    loop PrintLetter
+
+    call Crlf
+    dec ebx
+    jnz PrintRow
+    ret
+PrintMatrix ENDP
+
+main PROC
+    call Randomize
+    mov ecx,5
+
+NextMatrix:
+    INVOKE GenerateMatrix, ADDR matrix
+    INVOKE PrintMatrix, ADDR matrix
+    call Crlf
+    loop NextMatrix
+
+    exit
+main ENDP
+END main
+
+
+★★★★ 11. 문자 행렬／모음이 포함된 집합
+
+앞 문제에서 생성한 문자 행렬을 바탕으로 프로그램을 작성하시오.
+각 문자가 모음일 확률이 50%인 무작위 4×4 문자 행렬 하나를 생성하시오. 행렬의 각 행, 열, 대각선을 순회하여 문자 집합을 만들고, 모음이 정확히 두 개 들어 있는 네 문자 집합만 출력하시오.
+예를 들어 다음 행렬이 생성되었다고 가정하시오.
+
+P O A Z
+A E A U
+G K A E
+I A G D
+
+출력되는 집합은 POAZ, GKAE, IAGD, PAGI, ZUED, PEAD, ZAKI이다. 각 집합 안의 문자 순서는 중요하지 않다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+GenerateMatrix PROTO, pMatrix:PTR BYTE
+CheckSet PROTO, pStart:PTR BYTE, stepSize:DWORD
+
+.data
+vowels BYTE "AEIOU"
+consonants BYTE "BCDFGHJKLMNPQRSTVWXYZ"
+matrix BYTE 16 DUP(?)
+
+.code
+GenerateMatrix PROC USES eax ecx esi,
+    pMatrix:PTR BYTE
+
+    mov esi,pMatrix
+    mov ecx,16
+
+GenerateNext:
+    mov eax,2
+    call RandomRange
+    test eax,eax
+    jnz ChooseConsonant
+
+    mov eax,LENGTHOF vowels
+    call RandomRange
+    mov al,vowels[eax]
+    jmp StoreLetter
+
+ChooseConsonant:
+    mov eax,LENGTHOF consonants
+    call RandomRange
+    mov al,consonants[eax]
+
+StoreLetter:
+    mov [esi],al
+    inc esi
+    loop GenerateNext
+    ret
+GenerateMatrix ENDP
+
+CheckSet PROC USES eax ecx edx esi edi,
+    pStart:PTR BYTE, stepSize:DWORD
+    LOCAL letters[5]:BYTE
+
+    mov esi,pStart
+    lea edi,letters
+    mov ecx,4
+    mov edx,0
+
+CheckLetter:
+    mov al,[esi]
+    mov [edi],al
+
+    cmp al,'A'
+    je CountVowel
+    cmp al,'E'
+    je CountVowel
+    cmp al,'I'
+    je CountVowel
+    cmp al,'O'
+    je CountVowel
+    cmp al,'U'
+    jne NextLetter
+
+CountVowel:
+    inc edx
+
+NextLetter:
+    add esi,stepSize
+    inc edi
+    loop CheckLetter
+
+    mov BYTE PTR [edi],0
+    cmp edx,2
+    jne SetDone
+
+    lea edx,letters
+    call WriteString
+    call Crlf
+
+SetDone:
+    ret
+CheckSet ENDP
+
+main PROC
+    call Randomize
+    INVOKE GenerateMatrix, ADDR matrix
+
+    mov esi,OFFSET matrix
+    mov ecx,4
+
+CheckRows:
+    INVOKE CheckSet, esi, 1
+    add esi,4
+    loop CheckRows
+
+    mov esi,OFFSET matrix
+    mov ecx,4
+
+CheckColumns:
+    INVOKE CheckSet, esi, 4
+    inc esi
+    loop CheckColumns
+
+    INVOKE CheckSet, ADDR matrix, 5
+    INVOKE CheckSet, ADDR [matrix+3], 3
+
+    exit
+main ENDP
+END main
+
+
+★★★★ 12. 배열의 한 행의 합 계산
+
+바이트, 워드 또는 더블워드로 구성된 2차원 배열에서 한 행의 합을 계산하는 calc_row_sum 프로시저를 작성하시오.
+스택 매개변수는 배열의 오프셋, 행의 크기, 배열의 자료형, 행 인덱스이다. 합은 EAX로 반환해야 한다.
+INVOKE나 확장된 PROC 문법을 사용하지 말고, 스택 매개변수를 직접 사용하시오. 바이트, 워드, 더블워드 배열로 프로시저를 테스트하는 프로그램을 작성하시오. 사용자에게 행 인덱스를 입력받고 선택한 행의 합을 출력하시오.
+
+정답
+
+행의 크기는 바이트 단위로 전달한다.
+
+INCLUDE Irvine32.inc
+
+COLS = 4
+
+.data
+byteArray BYTE 1,2,3,4,5,6,7,8,9,10,11,12
+wordArray WORD 100,200,300,400,500,600,700,800,900,1000,1100,1200
+dwordArray DWORD 10000,20000,30000,40000,50000,60000
+           DWORD 70000,80000,90000,100000,110000,120000
+
+prompt BYTE "Row index (0-2): ",0
+byteText BYTE "BYTE sum = ",0
+wordText BYTE "WORD sum = ",0
+dwordText BYTE "DWORD sum = ",0
+rowIndex DWORD ?
+
+.code
+calc_row_sum PROC
+    push ebp
+    mov ebp,esp
+    push ebx
+    push ecx
+    push edx
+    push esi
+    push edi
+
+    mov esi,[ebp+8]           ; 배열 주소
+    mov ecx,[ebp+12]          ; 행의 바이트 수
+    mov ebx,[ebp+16]          ; 원소 크기 1, 2, 4
+    mov eax,[ebp+20]          ; 행 인덱스
+
+    imul eax,ecx
+    add esi,eax
+    mov eax,0
+    mov edi,0
+
+SumNext:
+    cmp edi,ecx
+    jae SumDone
+
+    cmp ebx,1
+    je ReadByte
+    cmp ebx,2
+    je ReadWord
+
+    mov edx,[esi+edi]
+    jmp AddValue
+
+ReadByte:
+    movzx edx,BYTE PTR [esi+edi]
+    jmp AddValue
+
+ReadWord:
+    movzx edx,WORD PTR [esi+edi]
+
+AddValue:
+    add eax,edx
+    add edi,ebx
+    jmp SumNext
+
+SumDone:
+    pop edi
+    pop esi
+    pop edx
+    pop ecx
+    pop ebx
+    pop ebp
+    ret 16
+calc_row_sum ENDP
+
+main PROC
+AskRow:
+    mov edx,OFFSET prompt
+    call WriteString
+    call ReadInt
+
+    cmp eax,0
+    jl AskRow
+    cmp eax,2
+    ja AskRow
+    mov rowIndex,eax
+
+    push rowIndex
+    push TYPE byteArray
+    push COLS * TYPE byteArray
+    push OFFSET byteArray
+    call calc_row_sum
+
+    mov edx,OFFSET byteText
+    call WriteString
+    call WriteDec
+    call Crlf
+
+    push rowIndex
+    push TYPE wordArray
+    push COLS * TYPE wordArray
+    push OFFSET wordArray
+    call calc_row_sum
+
+    mov edx,OFFSET wordText
+    call WriteString
+    call WriteDec
+    call Crlf
+
+    push rowIndex
+    push TYPE dwordArray
+    push COLS * TYPE dwordArray
+    push OFFSET dwordArray
+    call calc_row_sum
+
+    mov edx,OFFSET dwordText
+    call WriteString
+    call WriteDec
+    call Crlf
+
+    push 0
+    call ExitProcess
+main ENDP
+END main
+
+
+★★★ 13. 문자열 앞쪽 문자 제거
+
+호출자가 문자열의 앞쪽에 연속해서 나타나는 특정 문자를 모두 제거할 수 있는 Str_trim의 변형을 작성하시오.
+예를 들어 문자열 "###ABC"의 포인터와 '#' 문자를 전달하면 결과 문자열은 "ABC"가 되어야 한다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_trimLeading PROTO, pString:PTR BYTE, trimChar:BYTE
+
+.data
+target BYTE "###ABC",0
+
+.code
+Str_trimLeading PROC USES eax esi edi,
+    pString:PTR BYTE, trimChar:BYTE
+
+    mov esi,pString
+
+SkipLeading:
+    mov al,[esi]
+    test al,al
+    jz StartCopy
+
+    cmp al,trimChar
+    jne StartCopy
+
+    inc esi
+    jmp SkipLeading
+
+StartCopy:
+    mov edi,pString
+
+CopyNext:
+    mov al,[esi]
+    mov [edi],al
+    inc esi
+    inc edi
+    test al,al
+    jnz CopyNext
+    ret
+Str_trimLeading ENDP
+
+main PROC
+    INVOKE Str_trimLeading, ADDR target, '#'
+    mov edx,OFFSET target
+    call WriteString
+    call Crlf
+    exit
+main ENDP
+END main
+
+
+★★★ 14. 문자 집합을 사용한 끝부분 제거
+
+문자열의 끝에서 지정한 문자 집합에 포함된 문자를 모두 제거할 수 있는 Str_trim의 변형을 작성하시오.
+
+예를 들어 문자열 "ABC#$&"의 포인터와 필터 문자 배열 "%#!;$&*"의 포인터를 전달하면 결과 문자열은 "ABC"가 되어야 한다.
+
+정답
+
+INCLUDE Irvine32.inc
+
+Str_trimSet PROTO, pString:PTR BYTE, pFilter:PTR BYTE
+
+.data
+target BYTE "ABC#$&",0
+filters BYTE "%#!;$&*",0
+
+.code
+Str_trimSet PROC USES eax edx esi edi,
+    pString:PTR BYTE, pFilter:PTR BYTE
+
+    mov edi,pString
+
+FindEnd:
+    cmp BYTE PTR [edi],0
+    je TrimNext
+    inc edi
+    jmp FindEnd
+
+TrimNext:
+    cmp edi,pString
+    je TrimDone
+
+    mov al,[edi-1]
+    mov esi,pFilter
+
+CheckFilter:
+    mov dl,[esi]
+    test dl,dl
+    jz TrimDone
+
+    cmp al,dl
+    je RemoveChar
+
+    inc esi
+    jmp CheckFilter
+
+RemoveChar:
+    dec edi
+    jmp TrimNext
+
+TrimDone:
+    mov BYTE PTR [edi],0
+    ret
+Str_trimSet ENDP
+
+main PROC
+    INVOKE Str_trimSet, ADDR target, ADDR filters
+    mov edx,OFFSET target
+    call WriteString
+    call Crlf
+    exit
+main ENDP
+END main
