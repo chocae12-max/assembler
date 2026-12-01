@@ -1,0 +1,380 @@
+10.7 Review Questions and Exercises
+
+코드 예시는 32비트 MASM/Irvine32 기준이다.
+mWrite, mGotoxy, mDumpMem을 사용하는 예제에는 Macros.inc도 포함해야 한다.
+
+
+10.7.1 Short Answer
+
+1. STRUCT 지시어의 목적은 무엇인가?
+
+정답
+여러 자료 필드를 하나로 묶는 구조체 자료형을 정의한다.
+
+
+2. 다음 구조체가 정의되어 있다고 가정하시오.
+
+RentalInvoice STRUCT
+    invoiceNum BYTE 5 DUP(' ')
+    dailyPrice WORD ?
+    daysRented WORD ?
+RentalInvoice ENDS
+
+다음 선언이 각각 유효한지 판단하시오.
+
+a. rentals RentalInvoice <>
+b. RentalInvoice rentals <>
+c. march RentalInvoice <'12345',10,0>
+d. RentalInvoice <,10,0>
+e. current RentalInvoice <,15,0,0>
+
+정답
+a. 유효하다.
+b. 유효하지 않다. 변수 이름과 구조체 자료형의 순서가 잘못되었다.
+c. 유효하다.
+d. 유효하다. 이름 없는 구조체 인스턴스를 선언한다.
+e. 유효하지 않다. 구조체 필드는 3개인데 초기값이 4개이다.
+
+
+3. (참/거짓) 매크로에는 데이터 정의를 포함할 수 없다.
+
+정답
+거짓 (False)
+
+
+4. LOCAL 지시어의 목적은 무엇인가?
+
+정답
+매크로가 확장될 때마다 고유한 이름을 갖는 레이블을 생성하여, 레이블의 중복 정의를 방지한다.
+
+
+5. 어셈블 과정에서 콘솔에 메시지를 표시하는 지시어는 무엇인가?
+
+정답
+ECHO
+
+
+6. 조건부 명령문 블록의 끝을 표시하는 지시어는 무엇인가?
+
+정답
+ENDIF
+
+
+7. 상수 불리언 식에서 사용할 수 있는 모든 관계 연산자를 나열하시오.
+
+정답
+EQ, NE, LT, LE, GT, GE
+
+
+8. 매크로 정의에서 & 연산자의 목적은 무엇인가?
+
+정답
+문자열 리터럴이나 다른 기호 안에 있는 매개변수를 실제 인수로 치환한다.
+
+
+9. 매크로 정의에서 ! 연산자의 목적은 무엇인가?
+
+정답
+바로 다음 문자를 일반 문자로 취급하도록 한다.
+
+
+10. 매크로 정의에서 % 연산자의 목적은 무엇인가?
+
+정답
+상수식을 계산하거나 텍스트 매크로를 확장하여 그 결과를 사용하도록 한다.
+
+
+
+10.7.2 Algorithm Workbench
+
+1. 두 필드를 포함하는 SampleStruct 구조체를 작성하시오. field1은 16비트 WORD 하나이고, field2는 32비트 DWORD 20개로 구성된 배열이다. 필드의 초기값은 정의하지 않아도 된다.
+
+정답
+
+SampleStruct STRUCT
+    field1 WORD ?
+    field2 DWORD 20 DUP(?)
+SampleStruct ENDS
+
+
+2. SYSTEMTIME 구조체의 wHour 필드를 가져오는 명령문을 작성하시오.
+
+정답
+
+sysTime이 SYSTEMTIME형 변수라고 가정한다.
+
+mov ax,sysTime.wHour
+
+
+3. 다음 Triangle 구조체를 사용하여 구조체 변수를 선언하고, 각 꼭짓점을 (0,0), (5,0), (7,6)으로 초기화하시오.
+
+Triangle STRUCT
+    Vertex1 COORD <>
+    Vertex2 COORD <>
+    Vertex3 COORD <>
+Triangle ENDS
+
+정답
+
+triangle1 Triangle <<0,0>,<5,0>,<7,6>>
+
+
+4. Triangle 구조체의 배열을 선언하시오. 각 삼각형의 Vertex1을 (0~10, 0~10) 범위의 무작위 좌표로 초기화하는 반복문을 작성하시오.
+
+정답
+
+배열은 10개의 Triangle 구조체로 선언했다.
+
+.data
+triangles Triangle 10 DUP(<>)
+
+.code
+call Randomize
+mov esi,OFFSET triangles
+mov ecx,LENGTHOF triangles
+
+InitTriangle:
+    mov eax,11
+    call RandomRange
+    mov (Triangle PTR [esi]).Vertex1.X,ax
+
+    mov eax,11
+    call RandomRange
+    mov (Triangle PTR [esi]).Vertex1.Y,ax
+
+    add esi,SIZEOF Triangle
+    loop InitTriangle
+
+
+5. 화면에 문자 하나를 출력하는 mPrintChar 매크로를 작성하시오. 첫 번째 매개변수는 출력할 문자이고, 두 번째 매개변수는 반복할 횟수이다. 다음은 호출 예시이다.
+
+mPrintChar 'X',20
+
+정답
+
+mPrintChar MACRO character:REQ, repeatCount:REQ
+    LOCAL PrintNext,PrintDone
+
+    push eax
+    push ecx
+
+    mov ecx,repeatCount
+    jecxz PrintDone
+
+PrintNext:
+    mov al,character
+    call WriteChar
+    loop PrintNext
+
+PrintDone:
+    pop ecx
+    pop eax
+ENDM
+
+
+6. 0부터 n-1 사이의 무작위 정수를 생성하는 mGenRandom 매크로를 작성하시오. 매개변수는 n 하나만 사용하시오.
+
+정답
+
+결과는 EAX에 반환된다.
+
+mGenRandom MACRO n:REQ
+    mov eax,n
+    call RandomRange
+ENDM
+
+
+7. 안내 문자열을 출력하고 사용자에게 정수를 입력받는 mPromptInteger 매크로를 작성하시오. 문자열 리터럴과 더블워드 변수의 이름을 전달하시오. 다음은 호출 예시이다.
+
+.data
+minVal DWORD ?
+
+.code
+mPromptInteger "Enter the minimum value", minVal
+
+정답
+
+mPromptInteger MACRO promptText:REQ, intVar:REQ
+    LOCAL promptString
+
+    .data
+    promptString BYTE promptText,0
+
+    .code
+    push eax
+    push edx
+
+    mov edx,OFFSET promptString
+    call WriteString
+    call ReadInt
+    mov intVar,eax
+
+    pop edx
+    pop eax
+ENDM
+
+
+8. 커서의 위치를 지정하고 문자열 리터럴을 콘솔 창에 출력하는 mWriteAt 매크로를 작성하시오. 교재의 매크로 라이브러리에 있는 mGotoxy와 mWrite를 사용하는 것을 권장한다.
+
+정답
+
+mWriteAt MACRO xPos:REQ, yPos:REQ, text:REQ
+    mGotoxy xPos,yPos
+    mWrite text
+ENDM
+
+호출 예시
+
+mWriteAt 10,5,"Hello"
+
+
+9. 10.2.5절의 mWriteString 매크로를 호출하는 다음 문장이 생성하는 확장 코드를 보이시오.
+
+mWriteStr namePrompt
+
+정답
+
+원문의 mWriteStr는 본문에 정의된 mWriteString의 오기로 보고 확장했다.
+
+push edx
+mov edx,OFFSET namePrompt
+call WriteString
+pop edx
+
+
+10. 10.2.5절의 mReadString 매크로를 호출하는 다음 문장이 생성하는 확장 코드를 보이시오.
+
+mReadStr customerName
+
+정답
+
+원문의 mReadStr는 본문에 정의된 mReadString의 오기로 보고 확장했다.
+
+push ecx
+push edx
+mov edx,OFFSET customerName
+mov ecx,SIZEOF customerName
+call ReadString
+pop edx
+pop ecx
+
+
+11. 변수 이름 하나를 매개변수로 받는 mDumpMemx 매크로를 작성하시오. 교재 라이브러리의 mDumpMem 매크로를 호출하면서 변수의 오프셋, 원소 개수, 원소 크기를 전달해야 한다. mDumpMemx의 호출 예시도 보이시오.
+
+정답
+
+mDumpMemx MACRO varName:REQ
+    mDumpMem OFFSET varName,LENGTHOF varName,TYPE varName
+ENDM
+
+호출 예시
+
+.data
+array DWORD 1,2,3,4,5
+
+.code
+mDumpMemx array
+
+
+12. 기본 인수 초기값을 갖는 매크로 매개변수의 예를 보이시오.
+
+정답
+
+mAddValue MACRO amount:=<1>
+    add eax,amount
+ENDM
+
+호출 예시
+
+mAddValue       ; add eax,1로 확장
+mAddValue 5     ; add eax,5로 확장
+
+
+13. IF, ELSE, ENDIF 지시어를 사용하는 짧은 예를 작성하시오.
+
+정답
+
+MODE = 1
+
+IF MODE EQ 1
+    mov eax,1
+ELSE
+    mov eax,0
+ENDIF
+
+
+14. IF 지시어를 사용하여 상수 매크로 매개변수 Z의 값을 검사하는 명령문을 작성하시오. Z가 0보다 작으면 어셈블 과정에서 Z가 유효하지 않다는 메시지를 표시하시오.
+
+정답
+
+IF Z LT 0
+    ECHO Z is invalid
+ENDIF
+
+
+15. 매크로 매개변수가 문자열 리터럴 안에 포함되어 있을 때 & 연산자를 사용하는 짧은 매크로를 작성하시오.
+
+정답
+
+mGreeting MACRO userName:REQ
+    mWrite "Hello, &userName"
+ENDM
+
+호출 예시
+
+mGreeting Jaewan
+
+출력
+
+Hello, Jaewan
+
+
+16. 다음 mLocate 매크로가 정의되어 있다고 가정하시오.
+
+mLocate MACRO xval,yval
+    IF xval LT 0
+        EXITM
+    ENDIF
+    IF yval LT 0
+        EXITM
+    ENDIF
+
+    mov bx,0
+    mov ah,2
+    mov dh,yval
+    mov dl,xval
+    int 10h
+ENDM
+
+다음 각 문장으로 매크로를 확장할 때 전처리기가 생성하는 소스 코드를 보이시오.
+
+.data
+row BYTE 15
+col BYTE 60
+
+.code
+mLocate -2,20
+mLocate 10,20
+mLocate col,row
+
+정답
+
+a. mLocate -2,20
+
+xval이 0보다 작으므로 EXITM이 실행되어 명령어가 생성되지 않는다.
+
+
+b. mLocate 10,20
+
+mov bx,0
+mov ah,2
+mov dh,20
+mov dl,10
+int 10h
+
+
+c. mLocate col,row
+
+어셈블 오류가 발생한다.
+
+IF col LT 0과 IF row LT 0은 어셈블 시간에 평가할 수 있는 상수식이 아니다. col과 row는 메모리 변수이므로 IF 지시어가 변수에 저장된 60과 15를 읽어 비교할 수 없다.
