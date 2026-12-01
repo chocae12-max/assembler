@@ -1,0 +1,774 @@
+10.8 Programming Exercises
+
+아래 정답은 32비트 MASM/Irvine32 기준이다.
+각 정답은 별도의 .asm 파일로 사용한다.
+
+
+★ 1. mReadkey 매크로
+
+키를 누를 때까지 기다린 후, 눌린 키를 반환하는 매크로를 작성하시오. 
+매크로에는 ASCII 코드와 키보드 스캔 코드를 저장할 매개변수가 있어야 한다.
+힌트로 교재 라이브러리의 ReadChar 프로시저를 사용하시오. 매크로를 테스트하는 프로그램을 작성하시오.
+다음 코드는 키 입력을 기다리고, 입력이 끝나면 두 변수에 ASCII 코드와 스캔 코드를 저장한다.
+
+.data
+ascii BYTE ?
+scan BYTE ?
+
+.code
+mReadkey ascii, scan
+
+정답
+
+INCLUDE Irvine32.inc
+
+mReadkey MACRO asciiOut:REQ, scanOut:REQ
+    push eax
+    call ReadChar
+    mov asciiOut,al
+    mov scanOut,ah
+    pop eax
+ENDM
+
+.data
+ascii BYTE ?
+scan BYTE ?
+prompt BYTE "Press a key: ",0
+asciiText BYTE "ASCII = ",0
+scanText BYTE "Scan = ",0
+
+.code
+main PROC
+    mov edx,OFFSET prompt
+    call WriteString
+
+    mReadkey ascii,scan
+    call Crlf
+
+    mov edx,OFFSET asciiText
+    call WriteString
+    movzx eax,ascii
+    call WriteDec
+    call Crlf
+
+    mov edx,OFFSET scanText
+    call WriteString
+    movzx eax,scan
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★ 2. mWritestringAttr 매크로
+
+이 문제는 11.1.11절의 내용을 미리 읽어야 한다.
+지정된 글자색으로 널 종료 문자열을 콘솔에 출력하는 매크로를 작성하시오. 매개변수에는 문자열 이름과 색상이 포함되어야 한다.
+힌트로 교재 라이브러리의 SetTextColor 프로시저를 사용하시오. 
+서로 다른 색상으로 여러 문자열을 출력하는 테스트 프로그램을 작성하시오.
+
+다음은 호출 예시이다.
+
+.data
+myString BYTE "Here is my string",0
+
+.code
+mWritestring myString, white
+
+정답
+
+원문의 호출 예시와 제목의 이름이 달라, 정답에서는 mWritestringAttr로 통일했다.
+
+INCLUDE Irvine32.inc
+
+mWritestringAttr MACRO stringName:REQ, color:REQ
+    push eax
+    push edx
+
+    mov eax,color
+    call SetTextColor
+    mov edx,OFFSET stringName
+    call WriteString
+
+    pop edx
+    pop eax
+ENDM
+
+.data
+text1 BYTE "Red text",0
+text2 BYTE "Green text",0
+text3 BYTE "Blue text",0
+
+.code
+main PROC
+    mWritestringAttr text1,lightRed
+    call Crlf
+
+    mWritestringAttr text2,lightGreen
+    call Crlf
+
+    mWritestringAttr text3,lightBlue
+    call Crlf
+
+    mov eax,lightGray
+    call SetTextColor
+
+    exit
+main ENDP
+END main
+
+
+★ 3. mMove32 매크로
+
+두 개의 32비트 메모리 피연산자를 받는 mMove32 매크로를 작성하시오. 원본 피연산자의 값을 대상 피연산자로 옮겨야 한다.
+매크로를 테스트하는 프로그램을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+mMove32 MACRO destination:REQ, source:REQ
+    push source
+    pop destination
+ENDM
+
+.data
+sourceVal DWORD 12345678h
+targetVal DWORD 0
+
+.code
+main PROC
+    mMove32 targetVal,sourceVal
+
+    mov eax,targetVal
+    call WriteHex
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★ 4. mMult32 매크로
+
+두 개의 32비트 메모리 피연산자를 곱하여 32비트 곱을 만드는 mMult32 매크로를 작성하시오.
+매크로를 테스트하는 프로그램을 작성하시오.
+
+정답
+
+곱의 하위 32비트를 첫 번째 피연산자에 저장하도록 작성했다.
+
+INCLUDE Irvine32.inc
+
+mMult32 MACRO operand1:REQ, operand2:REQ
+    push eax
+
+    mov eax,operand1
+    imul eax,operand2
+    mov operand1,eax
+
+    pop eax
+ENDM
+
+.data
+value1 DWORD 12345
+value2 DWORD 20
+
+.code
+main PROC
+    mMult32 value1,value2
+
+    mov eax,value1
+    call WriteDec
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★ 5. mReadInt 매크로
+
+표준 입력에서 16비트 또는 32비트 부호 있는 정수를 읽고, 그 값을 인수에 저장하는 mReadInt 매크로를 작성하시오.
+조건 연산자를 사용하여 저장할 결과의 크기에 맞게 매크로가 동작하도록 하시오. 크기가 다른 피연산자를 전달하여 테스트하는 프로그램을 작성하시오.
+
+정답
+
+16비트 입력에는 -32768부터 32767까지의 값을 사용한다.
+
+INCLUDE Irvine32.inc
+
+mReadInt MACRO destination:REQ
+    push eax
+    call ReadInt
+
+    IF TYPE destination EQ 2
+        mov destination,ax
+    ELSEIF TYPE destination EQ 4
+        mov destination,eax
+    ELSE
+        .ERR <mReadInt requires a WORD or DWORD operand>
+    ENDIF
+
+    pop eax
+ENDM
+
+.data
+value16 SWORD ?
+value32 SDWORD ?
+prompt16 BYTE "Enter a 16-bit signed integer: ",0
+prompt32 BYTE "Enter a 32-bit signed integer: ",0
+
+.code
+main PROC
+    mov edx,OFFSET prompt16
+    call WriteString
+    mReadInt value16
+
+    mov edx,OFFSET prompt32
+    call WriteString
+    mReadInt value32
+
+    movsx eax,value16
+    call WriteInt
+    call Crlf
+
+    mov eax,value32
+    call WriteInt
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★ 6. mWriteInt 매크로
+
+WriteInt 라이브러리 프로시저를 호출하여 부호 있는 정수를 표준 출력에 표시하는 mWriteInt 매크로를 작성하시오.
+전달되는 인수는 바이트, 워드 또는 더블워드일 수 있다. 조건 연산자를 사용하여 인수의 크기에 맞게 매크로가 동작하도록 하시오.
+크기가 다른 인수들을 전달하여 테스트하는 프로그램을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+mWriteInt MACRO value:REQ
+    push eax
+
+    IF TYPE value EQ 1
+        movsx eax,value
+    ELSEIF TYPE value EQ 2
+        movsx eax,value
+    ELSEIF TYPE value EQ 4
+        mov eax,value
+    ELSE
+        .ERR <mWriteInt requires a BYTE, WORD, or DWORD operand>
+    ENDIF
+
+    call WriteInt
+    pop eax
+ENDM
+
+.data
+value8 SBYTE -8
+value16 SWORD -1234
+value32 SDWORD -123456
+
+.code
+main PROC
+    mWriteInt value8
+    call Crlf
+
+    mWriteInt value16
+    call Crlf
+
+    mWriteInt value32
+    call Crlf
+
+    exit
+main ENDP
+END main
+
+
+★★★ 7. 교수님의 잃어버린 휴대폰
+
+10.1.6절에서 교수가 캠퍼스를 무작위로 걸어 다니던 중, 이동 경로 어딘가에서 휴대폰을 잃어버렸다고 가정하시오.
+이동을 시뮬레이션할 때 무작위 시간 구간을 선택하여, 그때 교수가 서 있는 위치에 휴대폰을 떨어뜨리도록 하시오.
+프로그램을 실행할 때마다 휴대폰을 잃어버리는 시간 구간과 위치가 무작위로 결정되어야 한다.
+
+정답
+
+한 번의 반복을 하나의 시간 구간으로 보고, 50개 구간 중 하나를 무작위로 선택했다.
+
+INCLUDE Irvine32.inc
+
+WalkMax = 50
+StartX = 25
+StartY = 25
+
+DrunkardWalk STRUCT
+    path COORD WalkMax DUP(<0,0>)
+    pathsUsed WORD 0
+    phonePos COORD <>
+    lostAt DWORD 0
+DrunkardWalk ENDS
+
+DisplayPosition PROTO currX:WORD, currY:WORD
+
+.data
+aWalk DrunkardWalk <>
+stepText BYTE "Phone lost at step ",0
+positionText BYTE "Phone position = ",0
+
+.code
+TakeDrunkenWalk PROC
+    LOCAL currX:WORD, currY:WORD
+
+    pushad
+
+    mov edi,esi
+    add edi,OFFSET DrunkardWalk.path
+    mov currX,StartX
+    mov currY,StartY
+
+    mov eax,WalkMax
+    call RandomRange
+    inc eax
+    mov (DrunkardWalk PTR [esi]).lostAt,eax
+
+    mov ecx,WalkMax
+    mov ebx,1
+
+Again:
+    mov ax,currX
+    mov (COORD PTR [edi]).X,ax
+    mov ax,currY
+    mov (COORD PTR [edi]).Y,ax
+
+    INVOKE DisplayPosition,currX,currY
+
+    cmp ebx,(DrunkardWalk PTR [esi]).lostAt
+    jne ChooseDirection
+
+    mov ax,currX
+    mov (DrunkardWalk PTR [esi]).phonePos.X,ax
+    mov ax,currY
+    mov (DrunkardWalk PTR [esi]).phonePos.Y,ax
+
+ChooseDirection:
+    mov eax,4
+    call RandomRange
+
+    .IF eax == 0
+        dec currY
+    .ELSEIF eax == 1
+        inc currY
+    .ELSEIF eax == 2
+        dec currX
+    .ELSE
+        inc currX
+    .ENDIF
+
+    add edi,TYPE COORD
+    inc ebx
+    loop Again
+
+    mov (DrunkardWalk PTR [esi]).pathsUsed,WalkMax
+
+    popad
+    ret
+TakeDrunkenWalk ENDP
+
+DisplayPosition PROC USES eax,
+    currX:WORD, currY:WORD
+
+    movsx eax,currX
+    call WriteInt
+
+    mov al,','
+    call WriteChar
+
+    movsx eax,currY
+    call WriteInt
+    call Crlf
+    ret
+DisplayPosition ENDP
+
+main PROC
+    call Randomize
+
+    mov esi,OFFSET aWalk
+    call TakeDrunkenWalk
+
+    mov edx,OFFSET stepText
+    call WriteString
+    mov eax,aWalk.lostAt
+    call WriteDec
+    call Crlf
+
+    mov edx,OFFSET positionText
+    call WriteString
+    INVOKE DisplayPosition,aWalk.phonePos.X,aWalk.phonePos.Y
+
+    exit
+main ENDP
+END main
+
+
+★★★ 8. 확률을 적용한 무작위 이동
+
+DrunkardWalk 프로그램을 테스트하면 교수가 시작점에서 멀리 벗어나지 않는다는 것을 알 수 있다. 이는 각 방향으로 이동할 확률이 같기 때문이다.
+프로그램을 수정하여 이전과 같은 방향으로 계속 이동할 확률을 50%로 설정하시오. 반대 방향으로 이동할 확률은 10%, 
+오른쪽으로 회전할 확률과 왼쪽으로 회전할 확률은 각각 20%로 설정하시오. 반복문을 시작하기 전에 기본 이동 방향을 지정하시오.
+
+정답
+
+기본 방향은 북쪽으로 설정했다.
+
+INCLUDE Irvine32.inc
+
+WalkMax = 50
+StartX = 25
+StartY = 25
+
+DrunkardWalk STRUCT
+    path COORD WalkMax DUP(<0,0>)
+    pathsUsed WORD 0
+DrunkardWalk ENDS
+
+DisplayPosition PROTO currX:WORD, currY:WORD
+
+.data
+aWalk DrunkardWalk <>
+
+.code
+TakeDrunkenWalk PROC
+    LOCAL currX:WORD, currY:WORD, direction:DWORD
+
+    pushad
+
+    mov edi,esi
+    add edi,OFFSET DrunkardWalk.path
+    mov currX,StartX
+    mov currY,StartY
+    mov direction,0
+    mov ecx,WalkMax
+
+Again:
+    mov ax,currX
+    mov (COORD PTR [edi]).X,ax
+    mov ax,currY
+    mov (COORD PTR [edi]).Y,ax
+
+    INVOKE DisplayPosition,currX,currY
+
+    mov eax,100
+    call RandomRange
+
+    cmp eax,50
+    jb MoveStep
+
+    cmp eax,60
+    jb ReverseDirection
+
+    cmp eax,80
+    jb TurnRight
+
+    add direction,3
+    jmp NormalizeDirection
+
+ReverseDirection:
+    add direction,2
+    jmp NormalizeDirection
+
+TurnRight:
+    inc direction
+
+NormalizeDirection:
+    and direction,3
+
+MoveStep:
+    ; 0 = 북쪽, 1 = 동쪽, 2 = 남쪽, 3 = 서쪽
+    .IF direction == 0
+        dec currY
+    .ELSEIF direction == 1
+        inc currX
+    .ELSEIF direction == 2
+        inc currY
+    .ELSE
+        dec currX
+    .ENDIF
+
+    add edi,TYPE COORD
+    loop Again
+
+    mov (DrunkardWalk PTR [esi]).pathsUsed,WalkMax
+
+    popad
+    ret
+TakeDrunkenWalk ENDP
+
+DisplayPosition PROC USES eax,
+    currX:WORD, currY:WORD
+
+    movsx eax,currX
+    call WriteInt
+
+    mov al,','
+    call WriteChar
+
+    movsx eax,currY
+    call WriteInt
+    call Crlf
+    ret
+DisplayPosition ENDP
+
+main PROC
+    call Randomize
+
+    mov esi,OFFSET aWalk
+    call TakeDrunkenWalk
+
+    exit
+main ENDP
+END main
+
+
+★★★★ 9. 여러 더블워드 시프트
+
+SHRD와 SHLD 명령어를 사용하여 32비트 정수 배열을 지정된 비트 수만큼 왼쪽 또는 오른쪽으로 시프트하는 매크로를 작성하시오.
+같은 배열을 양쪽 방향으로 시프트하고 결과를 출력하는 테스트 프로그램을 작성하시오. 배열은 리틀 엔디언 순서로 저장되어 있다고 가정한다.
+매크로 선언 예시는 다음과 같다.
+
+mShiftDoublewords MACRO arrayName, direction, numberOfBits
+
+매개변수
+arrayName      배열 이름
+direction      오른쪽 R 또는 왼쪽 L
+numberOfBits   시프트할 비트 수
+
+정답
+
+배열 전체를 하나의 부호 없는 정수로 보고 논리 시프트한다.
+numberOfBits에는 0 이상의 즉시값이나 32비트 변수·레지스터를 전달한다.
+
+INCLUDE Irvine32.inc
+
+mShiftDoublewords MACRO arrayName:REQ, direction:REQ, numberOfBits:REQ
+    LOCAL RightBit,RightWord,RightTop
+    LOCAL LeftBit,LeftWord,LeftBottom
+    LOCAL ClearArray,ShiftDone
+
+    pushad
+
+    mov ebx,numberOfBits
+    cmp ebx,LENGTHOF arrayName * 32
+    jae ClearArray
+
+    test ebx,ebx
+    jz ShiftDone
+
+    IFIDNI <direction>,<R>
+
+RightBit:
+        mov esi,OFFSET arrayName
+        mov ecx,LENGTHOF arrayName - 1
+        jecxz RightTop
+
+RightWord:
+        mov edx,[esi+4]
+        shrd DWORD PTR [esi],edx,1
+        add esi,4
+        loop RightWord
+
+RightTop:
+        shr DWORD PTR [esi],1
+        dec ebx
+        jnz RightBit
+
+    ELSE
+        IFIDNI <direction>,<L>
+
+LeftBit:
+            mov esi,OFFSET arrayName
+            add esi,SIZEOF arrayName - 4
+            mov ecx,LENGTHOF arrayName - 1
+            jecxz LeftBottom
+
+LeftWord:
+            mov edx,[esi-4]
+            shld DWORD PTR [esi],edx,1
+            sub esi,4
+            loop LeftWord
+
+LeftBottom:
+            shl DWORD PTR [esi],1
+            dec ebx
+            jnz LeftBit
+
+        ELSE
+            .ERR <direction must be R or L>
+        ENDIF
+    ENDIF
+
+    jmp ShiftDone
+
+ClearArray:
+    cld
+    mov edi,OFFSET arrayName
+    mov ecx,LENGTHOF arrayName
+    mov eax,0
+    rep stosd
+
+ShiftDone:
+    popad
+ENDM
+
+.data
+numbers DWORD 12345678h,9ABCDEF0h,0FEDCBA9h
+shiftCount DWORD 4
+rightText BYTE "After right shift:",0
+leftText BYTE "After left shift:",0
+
+.code
+main PROC
+    mShiftDoublewords numbers,R,shiftCount
+
+    mov edx,OFFSET rightText
+    call WriteString
+    call Crlf
+
+    mov esi,OFFSET numbers
+    mov ecx,LENGTHOF numbers
+
+PrintRight:
+    mov eax,[esi]
+    call WriteHex
+    call Crlf
+    add esi,4
+    loop PrintRight
+
+    mShiftDoublewords numbers,L,shiftCount
+
+    mov edx,OFFSET leftText
+    call WriteString
+    call Crlf
+
+    mov esi,OFFSET numbers
+    mov ecx,LENGTHOF numbers
+
+PrintLeft:
+    mov eax,[esi]
+    call WriteHex
+    call Crlf
+    add esi,4
+    loop PrintLeft
+
+    exit
+main ENDP
+END main
+
+
+★★★ 10. 세 피연산자 명령어
+
+일부 컴퓨터 명령어 집합은 세 개의 피연산자를 갖는 산술 명령어를 지원한다. 이러한 연산은 어셈블리 개념을 소개하는 가상 어셈블러나 컴파일러의 중간 언어에서 사용되기도 한다.
+다음 매크로에서 EAX는 매크로 연산용으로 사용하며 보존하지 않는다고 가정하시오. 매크로가 변경하는 다른 레지스터는 보존해야 한다. 모든 매개변수는 부호 있는 메모리 더블워드이다.
+다음 연산을 흉내 내는 매크로를 작성하시오.
+
+a. add3 destination, source1, source2
+b. sub3 destination, source1, source2
+   destination = source1 - source2
+c. mul3 destination, source1, source2
+d. div3 destination, source1, source2
+   destination = source1 / source2
+
+예를 들어 다음 호출은 x = (w + y) * z를 구현한다.
+
+.data
+temp DWORD ?
+
+.code
+add3 temp,w,y
+mul3 x,temp,z
+
+각각 여러 연산을 포함하는 산술식 네 개를 구현하여 매크로를 테스트하는 프로그램을 작성하시오.
+
+정답
+
+INCLUDE Irvine32.inc
+
+add3 MACRO destination:REQ, source1:REQ, source2:REQ
+    mov eax,source1
+    add eax,source2
+    mov destination,eax
+ENDM
+
+sub3 MACRO destination:REQ, source1:REQ, source2:REQ
+    mov eax,source1
+    sub eax,source2
+    mov destination,eax
+ENDM
+
+mul3 MACRO destination:REQ, source1:REQ, source2:REQ
+    mov eax,source1
+    imul eax,source2
+    mov destination,eax
+ENDM
+
+div3 MACRO destination:REQ, source1:REQ, source2:REQ
+    push edx
+
+    mov eax,source1
+    cdq
+    idiv source2
+    mov destination,eax
+
+    pop edx
+ENDM
+
+.data
+w SDWORD 20
+y SDWORD -5
+z SDWORD 3
+d SDWORD 2
+temp1 SDWORD ?
+temp2 SDWORD ?
+x SDWORD ?
+
+.code
+main PROC
+    ; x = (w + y) * z
+    add3 temp1,w,y
+    mul3 x,temp1,z
+    mov eax,x
+    call WriteInt
+    call Crlf
+
+    ; x = (w - y) / z
+    sub3 temp1,w,y
+    div3 x,temp1,z
+    mov eax,x
+    call WriteInt
+    call Crlf
+
+    ; x = w * z + y * d
+    mul3 temp1,w,z
+    mul3 temp2,y,d
+    add3 x,temp1,temp2
+    mov eax,x
+    call WriteInt
+    call Crlf
+
+    ; x = (w + y) / (z + d)
+    add3 temp1,w,y
+    add3 temp2,z,d
+    div3 x,temp1,temp2
+    mov eax,x
+    call WriteInt
+    call Crlf
+
+    exit
+main ENDP
+END main
