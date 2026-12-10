@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typing Trainer - 발표용 예비 시연</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #000; color: #d7d7d7;
+    font: 20px/1.35 Consolas, "Cascadia Mono", "Courier New", monospace; }
+  main { width: min(100%, 1150px); padding: 32px 24px 70px; }
+  .title { color: #77c4c5; white-space: pre; }
+  .yellow { color: #e4d9a2; }
+  .green { color: #36b74a; }
+  .red { color: #e84f5d; }
+  .muted { color: #aaa; }
+  .gap { height: 24px; }
+  .line { white-space: pre; }
+  .header { margin: 4px 0 0 20px; }
+  .frame { width: min(100%, 980px); margin: 24px 0 0; }
+  .rule { overflow: hidden; white-space: nowrap; color: #7bc7c6; }
+  .rule.input-rule { color: #d6d0a2; }
+  .bar { background: #0733d6; color: #e5e5e5; padding: 0 8px; white-space: pre;
+    min-height: 28px; overflow: hidden; }
+  .bar-row, .input-row { display: flex; align-items: center; gap: 6px; }
+  .bar-row { color: #7bc7c6; }
+  .bar-row .bar { flex: 1; }
+  .input-row { color: #d6d0a2; min-height: 42px; }
+  .input-row input { flex: 1; width: 0; outline: 0; border: 0; background: transparent;
+    color: #e5e5e5; font: inherit; padding: 3px 0; }
+  .check { margin: 30px 0 0 20px; min-height: 70px; }
+  .feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .result { margin: 16px 0 0 20px; }
+  button { font: inherit; color: #d7d7d7; background: #131313; border: 1px solid #777;
+    padding: 5px 14px; cursor: pointer; margin: 8px 8px 0 0; }
+  button:hover, button:focus-visible { border-color: #8ad7d5; color: #8ad7d5; }
+  .menu-buttons { margin: 16px 0 0 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .menu-buttons button { margin: 0; }
+  .summary { margin-top: 24px; white-space: pre; overflow-x: auto; }
+  .notice { margin: 46px 0 0 20px; font: 13px/1.4 system-ui, sans-serif; color: #929292; }
+  @media (max-width: 600px) { body { font-size: 15px; } main { padding: 20px 12px; }
+    .header, .check, .result, .menu-buttons, .notice { margin-left: 0; } }
+</style>
+</head>
+<body>
+<main id="screen" aria-live="polite"></main>
+<script>
+"use strict";
+// 발표장에서 원본 exe를 실행할 수 없을 때 사용하는 독립 실행 브라우저 시연판.
+const words = ["assembly","register","keyboard","processor","memory","practice",
+  "compiler","pointer","function","algorithm","computer","variable","hardware",
+  "software","terminal","database","protocol","debugger","looping","student"];
+const sentences = [
+  "Genius must be born, and never can be taught.",
+  "Empty vessels make the most sound.",
+  "Most people judge men only by their success or their good fortune.",
+  "Put yourself in someone's shoes.",
+  "Practice makes perfect in assembly language.",
+  "Actions speak louder than words.",
+  "Knowledge is power when you apply it well.",
+  "Every great journey begins with a single step.",
+  "Time waits for no one, so use it wisely.",
+  "Where there is a will, there is a way.",
+  "Honesty is always the best policy in life.",
+  "Better late than never, but never late is better.",
+  "Do not put off until tomorrow what you can do today.",
+  "Success comes to those who never stop trying.",
+  "A rolling stone gathers no moss along the road.",
+  "Small daily improvements lead to stunning results."
+];
+const screen = document.getElementById("screen");
+const state = { mode: "", phase: "menu", prompts: [], round: 0, records: [], started: 0 };
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(label, action) {
+  const b = el("button", label);
+  b.type = "button";
+  b.addEventListener("click", action);
+  return b;
+}
+function sample(pool, n) {
+  const a = pool.slice();
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(Math.random() * (a.length - i));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+function showMenu() {
+  state.phase = "menu";
+  screen.replaceChildren();
+  screen.append(el("div", "======================================================\n     x86 Assembly English Typing Speed Trainer\n            Target Goal: 300+ CPM (PASS)\n======================================================", "title"));
+  screen.append(el("div", "\n  1. Word Practice            (7 random words)\n  2. Short Sentence Practice  (5 random sentences)\n  3. Demo (1 fixed short sentence)\n  4. Exit", "line"));
+  const actions = el("div", undefined, "menu-buttons");
+  actions.append(button("1. Word Practice", () => start("word")),
+    button("2. Short Sentence Practice", () => start("sentence")),
+    button("3. Demo", () => start("demo")), button("4. Exit", showExit));
+  screen.append(actions, el("p", "Select menu (1-4). Number keys also work.", "muted"));
+  screen.append(el("div", "예비 시연판 · 웹브라우저에서 실행 · 원본 MASM 프로그램은 별도", "notice"));
+}
+function showExit() {
+  state.phase = "exit";
+  screen.replaceChildren(el("div", "Program ended.", "title"),
+    button("메뉴 다시 열기", showMenu),
+    el("div", "브라우저 탭을 닫으면 종료됩니다.", "notice"));
+}
+function start(mode) {
+  state.mode = mode;
+  state.phase = "round";
+  state.prompts = mode === "word" ? sample(words, 7) : mode === "sentence" ? sample(sentences, 5) : ["Type faster."];
+  state.round = 0;
+  state.records = [];
+  showRound();
+}
+function showRound() {
+  state.phase = "round";
+  const target = state.prompts[state.round];
+  screen.replaceChildren();
+  screen.append(el("div", "=== x86 Assembly Typing Trainer (Goal: 300 CPM) ===", "title"));
+  const label = state.mode === "word" ? "Word Practice" : state.mode === "sentence" ? "Short Sentence" : "Demo";
+  screen.append(el("div", `Mode: ${label.padEnd(19)}Round: ${state.round + 1} / ${state.prompts.length}     (Type and press ENTER)`, "header"));
+  const frame = el("div", undefined, "frame");
+  frame.append(el("div", "+--[ TARGET ]" + "-".repeat(62) + "+", "rule"));
+  const targetRow = el("div", undefined, "bar-row");
+  targetRow.append(el("span", "|"), el("div", target, "bar"), el("span", "|"));
+  frame.append(targetRow, el("div", "+--[ INPUT  ]" + "-".repeat(62) + "+", "rule input-rule"));
+  const inputRow = el("div", undefined, "input-row");
+  const input = el("input");
+  input.setAttribute("aria-label", "제시어 입력");
+  input.setAttribute("autocomplete", "off");
+  input.setAttribute("spellcheck", "false");
+  input.maxLength = 100;
+  inputRow.append(el("span", "|"), input, el("span", "|"));
+  frame.append(inputRow, el("div", "+" + "-".repeat(74) + "+", "rule input-rule"));
+  screen.append(frame, el("div", "입력 시작부터 Enter까지 측정합니다. Backspace로 수정할 수 있습니다.", "notice"));
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      completeRound(input.value, target, performance.now());
+    }
+  });
+  state.started = performance.now();
+  input.focus();
+}
+function calculate(target, typed, elapsed) {
+  let correct = 0;
+  for (let i = 0; i < Math.min(target.length, typed.length); i++) {
+    if (target[i] === typed[i]) correct++;
+  }
+  const total = Math.max(target.length, typed.length);
+  const ms = Math.max(1, Math.floor(elapsed));
+  return { correct, total, ms, cpm: Math.floor(correct * 60000 / ms),
+    accuracy: Math.floor(correct * 100 / total) };
+}
+function completeRound(typed, target, ended) {
+  if (state.phase !== "round") return;
+  const score = calculate(target, typed, ended - state.started);
+  state.records.push(score);
+  state.phase = "result";
+  const input = screen.querySelector("input");
+  input.value = typed;
+  input.readOnly = true;
+  const area = el("div", undefined, "check");
+  area.append(el("div", "Check (Green=OK, Red=Wrong):"));
+  const feedback = el("div", undefined, "feedback");
+  for (let i = 0; i < score.total; i++) {
+    const char = i < typed.length ? typed[i] : "_";
+    feedback.append(el("span", char, i < target.length && i < typed.length && target[i] === typed[i] ? "green" : "red"));
+  }
+  area.append(feedback);
+  screen.append(area);
+  const result = el("div", undefined, "result yellow");
+  result.append(el("div", `Round Complete!  CPM: ${score.cpm}   Accuracy: ${score.accuracy}%`));
+  const next = () => {
+    if (state.phase !== "result") return;
+    state.round++;
+    if (state.round < state.prompts.length) showRound();
+    else showSummary();
+  };
+  result.append(button(state.round + 1 < state.prompts.length ? "다음 라운드 (Enter)" : "최종 결과 보기 (Enter)", next));
+  screen.append(result);
+  window.onkeydown = event => {
+    if (state.phase === "result" && event.key === "Enter") {
+      event.preventDefault(); window.onkeydown = null; next();
+    }
+  };
+}
+function showSummary() {
+  state.phase = "summary";
+  window.onkeydown = null;
+  screen.replaceChildren(el("div", "======================================================\n                   FINAL RESULT\n======================================================", "title"));
+  const rows = ["  Round   |   CPM   |  Accuracy  |  Correct / Total",
+    "  --------+---------+------------+------------------"];
+  let correct = 0, total = 0, time = 0;
+  state.records.forEach((r, i) => {
+    rows.push(`    #${i + 1}    | ${String(r.cpm).padStart(5)}   |   ${String(r.accuracy).padStart(3)}%     |   ${r.correct} / ${r.total}`);
+    correct += r.correct; total += r.total; time += r.ms;
+  });
+  rows.push("  ---------------------------------------------------");
+  const cpm = Math.floor(correct * 60000 / Math.max(1, time));
+  const accuracy = Math.floor(correct * 100 / Math.max(1, total));
+  rows.push("", `  Overall CPM      : ${cpm}`, `  Overall Accuracy : ${accuracy}%`);
+  screen.append(el("div", rows.join("\n"), "summary yellow"));
+  screen.append(el("div", cpm >= 300 ? "  >>> PASS! Overall 300+ CPM achieved! <<<" :
+    "  >>> FAIL! Under 300 CPM - Keep practicing! <<<", cpm >= 300 ? "green" : "red"));
+  screen.append(button("메인 메뉴로 돌아가기", showMenu));
+  screen.append(el("div", "예비 시연판 · 브라우저 시간 측정으로 원본 프로그램과 CPM이 약간 다를 수 있습니다.", "notice"));
+}
+document.addEventListener("keydown", event => {
+  if (state.phase !== "menu" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "1") start("word");
+  if (event.key === "2") start("sentence");
+  if (event.key === "3") start("demo");
+  if (event.key === "4") showExit();
+});
+showMenu();
+</script>
+</body>
+</html>
