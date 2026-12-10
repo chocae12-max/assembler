@@ -113,7 +113,7 @@ function showExit() {
 function start(mode) {
   state.mode = mode;
   state.phase = "round";
-  state.prompts = mode === "word" ? sample(words, 7) : mode === "sentence" ? sample(sentences, 5) : ["Practice makes perfect."];
+  state.prompts = mode === "word" ? sample(words, 7) : mode === "sentence" ? sample(sentences, 5) : ["Type faster."];
   state.round = 0;
   state.records = [];
   showRound();
